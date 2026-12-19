@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Energia Solar Enel CE | Extrator Docling</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a href="#conteudo-principal" class="skip-link visually-hidden">Ir para o conteúdo principal</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1 id="conteudo-principal" tabindex="-1">Energia Solar — Enel CE</h1>
+        <p class="subtitle">Envio de faturas PDF, extração com Docling e acompanhamento de logs e tabelas.</p>
+      </div>
+      <div class="topbar-right">
+        <nav class="site-nav" aria-label="Principal">
+          <ul class="nav-list">
+            <li><a href="/dashboard" class="nav-link">Dashboard</a></li>
+            <li><a href="/" class="nav-link" aria-current="page">Upload e Logs</a></li>
+          </ul>
+        </nav>
+        <button type="button" id="btn-refresh-all" class="btn btn-secondary btn-sm">Atualizar painel</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container layout-grid">
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
+
+    <!-- Upload e Controle de Execução -->
+    <section class="card span-2" aria-labelledby="sec-upload-title">
+      <h2 id="sec-upload-title">1. Enviar faturas PDF e executar extração</h2>
+
+      <form id="upload-form" action="/api/files/upload" method="POST" enctype="multipart/form-data" aria-labelledby="sec-upload-title">
+        <div class="dropzone" id="dropzone">
+          <label for="pdf-input" class="dropzone-label">
+            <span class="dropzone-title">Selecione ou arraste arquivos PDF da Enel CE</span>
+            <span id="pdf-hint" class="hint">Somente arquivos .pdf (até 50 MB por arquivo).</span>
+          </label>
+          <input
+            type="file"
+            id="pdf-input"
+            name="files"
+            accept=".pdf,application/pdf"
+            multiple
+            aria-describedby="pdf-hint"
+            class="file-input"
+          >
+          <p id="selected-files-summary" class="selected-summary">Nenhum arquivo selecionado.</p>
+        </div>
+
+        <div class="field-group">
+          <label for="pdf-password" class="field-label">Senha dos PDFs (se protegidos)</label>
+          <span id="pdf-password-hint" class="hint">
+            Na Enel CE costuma ser os primeiros dígitos do CPF/CNPJ. Para mais de uma senha, separe com vírgula. A senha não é gravada em disco nem nos logs.
+          </span>
+          <div class="password-row">
+            <input
+              type="password"
+              id="pdf-password"
+              name="pdf_password"
+              class="text-input"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="pdf-password-hint"
+              placeholder="Ex.: 12345 ou 12345, 98765"
+            >
+            <button
+              type="button"
+              id="btn-toggle-password"
+              class="btn btn-secondary"
+              aria-pressed="false"
+              aria-label="Mostrar senha dos PDFs"
+            >Mostrar</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="source-dir-input" class="field-label">Ou apontar para uma pasta local com arquivos para verificar</label>
+          <span id="source-dir-hint" class="hint">
+            Todos os arquivos da pasta (e subpastas) serão verificados. Faturas válidas serão organizadas em <code>data/processed/uc/ano/mes/enel_uc_yyyymm.pdf</code>; arquivos que não forem faturas são ignorados sem alteração.
+          </span>
+          <div class="password-row">
+            <input
+              type="text"
+              id="source-dir-input"
+              name="source_dir"
+              class="text-input"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="source-dir-hint"
+              placeholder="Ex.: C:\Users\SeuUsuario\Downloads\faturas-enel ou ~/Downloads/faturas-enel"
+            >
+            <button type="button" id="btn-scan-folder" class="btn btn-secondary">Verificar e organizar pasta</button>
+          </div>
+          <div class="checkbox-row compact">
+            <input type="checkbox" id="opt-move-source" checked>
+            <label for="opt-move-source">Mover faturas da pasta de origem (desmarque para apenas copiar mantendo os originais)</label>
+          </div>
+        </div>
+
+        <fieldset class="options-fieldset">
+          <legend>Opções do Docling</legend>
+          <div class="checkbox-row">
+            <input type="checkbox" id="opt-auto-run" name="auto_run" value="true" checked>
+            <label for="opt-auto-run">Iniciar extração automaticamente após o envio</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="opt-ocr" name="enable_ocr" value="true">
+            <label for="opt-ocr">Ativar OCR (use para PDFs digitalizados sem texto selecionável)</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="opt-force" name="force_docling" value="true">
+            <label for="opt-force">Ignorar cache do Docling e reconverter todos os PDFs</label>
+          </div>
+        </fieldset>
+
+        <div class="actions-row">
+          <button type="submit" id="btn-upload" class="btn btn-primary">Enviar PDFs / Processar pasta</button>
+          <button type="button" id="btn-run-now" class="btn btn-secondary">Executar pipeline nos PDFs já salvos</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Acompanhamento da Execução Ativa e Logs -->
+    <section class="card span-2" aria-labelledby="sec-live-title">
+      <div class="section-header">
+        <h2 id="sec-live-title">2. Execução selecionada e logs em tempo real</h2>
+        <span id="active-run-badge" class="badge badge-neutral">Nenhuma execução selecionada</span>
+      </div>
+
+      <div class="run-metrics" id="active-run-metrics">
+        <div class="metric">
+          <span class="metric-label">Execução</span>
+          <strong id="metric-run-id">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Progresso</span>
+          <strong id="metric-progress">0 / 0</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">OK</span>
+          <strong id="metric-ok">0</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Parciais</span>
+          <strong id="metric-partial">0</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Duplicatas</span>
+          <strong id="metric-duplicate">0</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Ignorados</span>
+          <strong id="metric-ignored">0</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Erros</span>
+          <strong id="metric-error">0</strong>
+        </div>
+      </div>
+
+      <div class="progress-block">
+        <label for="run-progress" id="run-progress-label" class="progress-label">Aguardando execução.</label>
+        <progress id="run-progress" value="0" max="100"></progress>
+      </div>
+
+      <div class="log-toolbar">
+        <h3>Logs da execução</h3>
+        <div class="log-toolbar-actions">
+          <div class="checkbox-row compact">
+            <input type="checkbox" id="opt-autoscroll" checked>
+            <label for="opt-autoscroll">Rolagem automática</label>
+          </div>
+          <button type="button" id="btn-copy-logs" class="btn btn-secondary btn-sm">Copiar logs</button>
+        </div>
+      </div>
+
+      <div id="log-console" class="log-console" tabindex="0" role="region" aria-label="Console de logs da execução">
+        <p class="log-empty">Selecione uma execução ou inicie uma nova para ver os logs em tempo real.</p>
+      </div>
+    </section>
+
+    <!-- PDFs na entrada e arquivados -->
+    <section class="card" aria-labelledby="sec-files-title">
+      <div class="section-header">
+        <h2 id="sec-files-title">3. PDFs (entrada e arquivados)</h2>
+        <span id="files-count-badge" class="badge badge-neutral">0 arquivos</span>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="files-table-caption" class="table-wrapper">
+        <table id="files-table" class="data-table">
+          <caption id="files-table-caption" class="visually-hidden">Lista de faturas PDF na pasta de entrada e arquivadas</caption>
+          <thead>
+            <tr>
+              <th scope="col">Arquivo</th>
+              <th scope="col">Local</th>
+              <th scope="col">Tamanho</th>
+              <th scope="col">Hash</th>
+              <th scope="col">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="files-tbody">
+            <tr><td colspan="5" class="empty-cell">Nenhum PDF enviado ainda.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Histórico de Execuções -->
+    <section class="card" aria-labelledby="sec-runs-title">
+      <div class="section-header">
+        <h2 id="sec-runs-title">4. Histórico de execuções</h2>
+        <span id="runs-count-badge" class="badge badge-neutral">0 execuções</span>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="runs-table-caption" class="table-wrapper">
+        <table id="runs-table" class="data-table">
+          <caption id="runs-table-caption" class="visually-hidden">Histórico de execuções do pipeline</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Status</th>
+              <th scope="col">PDFs</th>
+              <th scope="col">Início</th>
+              <th scope="col">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="runs-tbody">
+            <tr><td colspan="5" class="empty-cell">Nenhuma execução registrada.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tabelas geradas para o dashboard -->
+    <section class="card span-2" aria-labelledby="sec-tables-title">
+      <div class="section-header">
+        <h2 id="sec-tables-title">5. Tabelas geradas (Parquet e CSV)</h2>
+        <span id="tables-updated-at" class="hint">Ainda não gerado.</span>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="tables-summary-caption" class="table-wrapper">
+        <table id="tables-summary-table" class="data-table">
+          <caption id="tables-summary-caption" class="visually-hidden">Resumo das tabelas tabulares geradas para o dashboard</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tabela</th>
+              <th scope="col">Linhas</th>
+              <th scope="col">Colunas</th>
+              <th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tables-tbody">
+            <tr><td colspan="4" class="empty-cell">Execute o pipeline para gerar os arquivos tabulares.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="preview-section" class="preview-section" hidden>
+        <div class="section-header">
+          <h3 id="preview-title">Prévia da tabela</h3>
+          <button type="button" id="btn-close-preview" class="btn btn-secondary btn-sm">Fechar prévia</button>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="preview-title" class="table-wrapper">
+          <table id="preview-table" class="data-table">
+            <caption id="preview-caption" class="visually-hidden">Amostra de registros da tabela selecionada</caption>
+            <thead id="preview-thead"></thead>
+            <tbody id="preview-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

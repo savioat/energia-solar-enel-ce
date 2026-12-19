@@ -1,0 +1,9 @@
+# Dependências principais (use preferencialmente setup.sh / setup.bat ou `uv sync --extra dev`)
+docling>=2.100.0
+fastapi>=0.115.0
+pandas>=2.2.0
+pyarrow>=17.0.0
+pydantic>=2.7.0
+pypdfium2>=4.30.0
+python-multipart>=0.0.18
+uvicorn>=0.32.0

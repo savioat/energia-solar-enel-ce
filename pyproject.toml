@@ -1,0 +1,39 @@
+[project]
+name = "energia-solar-enel-ce"
+version = "0.1.0"
+description = "Extração de faturas PDF da Enel Ceará (energia solar / GD) com Docling para arquivos tabulares Parquet e CSV."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "docling>=2.100.0",
+    "fastapi>=0.115.0",
+    "pandas>=2.2.0",
+    "pyarrow>=17.0.0",
+    "pydantic>=2.7.0",
+    "pypdfium2>=4.30.0",
+    "python-multipart>=0.0.18",
+    "uvicorn>=0.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.27.0",
+    "pytest>=8.0.0",
+    "reportlab>=4.2.0",
+]
+
+[project.scripts]
+enel-extract = "enel_ce_solar.cli:main"
+enel-web = "enel_ce_solar.web.server:main"
+enel-doctor = "enel_ce_solar.doctor:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/enel_ce_solar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,23 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Segredos locais
+.env
+
+# Dados pessoais e saidas geradas localmente
+data/input/*.pdf
+data/processed/
+data/duplicates/
+data/intermediate/
+data/output/
+!data/**/.gitkeep
+
+# Pacotes exportados
+exports/
+*.zip

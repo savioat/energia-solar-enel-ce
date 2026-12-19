@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Dashboard | Energia Solar Enel CE</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a href="#conteudo-principal" class="skip-link visually-hidden">Ir para o conteúdo principal</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1 id="conteudo-principal" tabindex="-1">Dashboard — Energia Solar Enel CE</h1>
+        <p class="subtitle">Acompanhamento mensal das faturas, comparações no tempo e economia gerada pela energia solar.</p>
+      </div>
+      <div class="topbar-right no-print">
+        <nav class="site-nav" aria-label="Principal">
+          <ul class="nav-list">
+            <li><a href="/dashboard" class="nav-link" aria-current="page">Dashboard</a></li>
+            <li><a href="/" class="nav-link">Upload e Logs</a></li>
+          </ul>
+        </nav>
+        <button type="button" id="btn-print-pdf" class="btn btn-primary btn-sm">Imprimir / Salvar PDF</button>
+        <button type="button" id="btn-refresh-dashboard" class="btn btn-secondary btn-sm">Atualizar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container layout-grid">
+    <div id="dashboard-status" class="status-banner no-print" role="status" aria-live="polite"></div>
+
+    <!-- Cabeçalho exclusivo de impressão -->
+    <div id="print-summary-header" class="print-only span-2">
+      <strong>Relatório Mensal — Energia Solar Enel CE</strong>
+      <p id="print-filters-line"></p>
+    </div>
+
+    <!-- Filtros -->
+    <section id="filter-section" class="card span-2 no-print" aria-labelledby="sec-filtros-title">
+      <h2 id="sec-filtros-title" class="visually-hidden">Filtros do dashboard</h2>
+      <search>
+        <form id="filter-form" class="filter-bar" method="GET" action="/dashboard">
+          <div class="filter-field">
+            <label for="filter-uc" class="field-label">Unidade Consumidora (UC)</label>
+            <select id="filter-uc" name="uc" class="select-input">
+              <option value="all">Todas as UCs</option>
+            </select>
+          </div>
+          <div class="filter-field filter-field-wide">
+            <label for="filter-endereco" class="field-label">Endereço</label>
+            <select id="filter-endereco" name="endereco" class="select-input">
+              <option value="all">Todos os endereços</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-start" class="field-label">Mês inicial</label>
+            <select id="filter-start" name="start_ref" class="select-input">
+              <option value="">Início</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-end" class="field-label">Mês final</label>
+            <select id="filter-end" name="end_ref" class="select-input">
+              <option value="">Fim</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Aplicar</button>
+            <button type="button" id="btn-clear-filters" class="btn btn-secondary btn-sm">Limpar</button>
+          </div>
+        </form>
+        <div class="period-presets" role="group" aria-label="Atalhos de período">
+          <span class="presets-label">Período rápido:</span>
+          <button type="button" class="btn btn-secondary btn-xs" data-preset="6m">Últimos 6M</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-preset="12m">Últimos 12M</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-preset="24m">Últimos 24M</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-preset="year">Ano atual</button>
+          <button type="button" class="btn btn-secondary btn-xs" data-preset="all">Todo o período</button>
+        </div>
+        <nav class="section-jump-nav" aria-label="Atalhos para análises do dashboard">
+          <span class="presets-label">Ir para análise:</span>
+          <a href="#chart-uc-lines-section" class="btn btn-secondary btn-xs">Linhas por UC</a>
+          <a href="#credits-analysis-section" class="btn btn-secondary btn-xs">Créditos &amp; Saldos</a>
+          <a href="#consumption-analysis-section" class="btn btn-secondary btn-xs">Tabelão Consumo &amp; Projeção</a>
+          <a href="#gd-allocation-section" class="btn btn-secondary btn-xs">Rateio GD</a>
+          <a href="#monthly-table-section" class="btn btn-secondary btn-xs">Faturas Mensais</a>
+          <a href="#billing-items-section" class="btn btn-secondary btn-xs">Descrição do Faturamento</a>
+          <a href="#missing-invoices-section" class="btn btn-secondary btn-xs">Faturas Ausentes</a>
+        </nav>
+      </search>
+    </section>
+
+    <!-- Estado vazio -->
+    <section id="empty-state" class="card span-2 empty-state" hidden aria-labelledby="empty-title">
+      <h2 id="empty-title">Nenhuma fatura processada ainda</h2>
+      <p class="subtitle">Envie seus PDFs da Enel CE e execute o extrator Docling para preencher o dashboard automaticamente.</p>
+      <div class="actions-row" style="margin-top: 1rem;">
+        <a href="/" class="btn btn-primary">Ir para Upload e Logs</a>
+      </div>
+    </section>
+
+    <!-- KPIs principais -->
+    <section id="kpi-section" class="span-2 kpi-grid" aria-label="Indicadores principais de economia e consumo" hidden>
+      <article class="kpi-card kpi-highlight">
+        <span class="kpi-label">Economia total com energia solar</span>
+        <strong id="kpi-economia-total" class="kpi-value">R$ 0,00</strong>
+        <p id="kpi-economia-sub" class="kpi-sub">—</p>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total pago vs sem solar</span>
+        <strong id="kpi-total-pago" class="kpi-value">R$ 0,00</strong>
+        <p id="kpi-pago-sub" class="kpi-sub">—</p>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Consumo e compensação GD</span>
+        <strong id="kpi-consumo-total" class="kpi-value">0 kWh</strong>
+        <p id="kpi-consumo-sub" class="kpi-sub">—</p>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Custo efetivo por kWh</span>
+        <strong id="kpi-custo-kwh" class="kpi-value">R$ 0,00</strong>
+        <p id="kpi-kwh-sub" class="kpi-sub">—</p>
+      </article>
+    </section>
+
+    <!-- Gráfico 1: Conta paga vs Economia Solar -->
+    <section id="chart-money-section" class="card span-2" aria-labelledby="sec-chart-money-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-chart-money-title">Evolução mensal: Valor Pago × Economia Solar</h2>
+          <p class="hint">Cada barra mostra o valor efetivamente pago somado ao desconto da energia solar (= conta estimada sem solar).</p>
+        </div>
+        <div class="segmented-group" role="group" aria-label="Modo do gráfico financeiro">
+          <button type="button" id="btn-mode-monthly" class="btn btn-secondary btn-sm is-active" aria-pressed="true">Mensal (Valor Pago)</button>
+          <button type="button" id="btn-mode-savings" class="btn btn-secondary btn-sm" aria-pressed="false">Economia Solar</button>
+          <button type="button" id="btn-mode-cumulative" class="btn btn-secondary btn-sm" aria-pressed="false">Economia acumulada</button>
+        </div>
+      </div>
+
+      <figure class="chart-figure">
+        <div id="chart-money-host" class="chart-host"></div>
+        <figcaption id="chart-money-caption" class="chart-caption">Gráfico financeiro mensal das faturas da Enel CE.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Gráfico 2: Consumo vs Compensação / Histórico 14+ meses -->
+    <section id="chart-energy-section" class="card span-2" aria-labelledby="sec-chart-energy-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-chart-energy-title">Consumo de energia e histórico no tempo (kWh)</h2>
+          <p class="hint">Compare o consumo medido com a energia compensada por GD ou visualize o histórico completo impresso nas faturas.</p>
+        </div>
+        <div class="segmented-group" role="group" aria-label="Modo do gráfico de energia">
+          <button type="button" id="btn-energy-gd" class="btn btn-secondary btn-sm is-active" aria-pressed="true">Consumo × Compensado GD</button>
+          <button type="button" id="btn-energy-history" class="btn btn-secondary btn-sm" aria-pressed="false">Histórico completo</button>
+        </div>
+      </div>
+
+      <figure class="chart-figure">
+        <div id="chart-energy-host" class="chart-host"></div>
+        <figcaption id="chart-energy-caption" class="chart-caption">Série de consumo e compensação em kWh.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Gráfico 3: Evolução em Linhas por UC no Período -->
+    <section id="chart-uc-lines-section" class="card span-2" aria-labelledby="sec-uc-lines-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-uc-lines-title">Acompanhamento por Unidade (Gráfico de Linhas)</h2>
+          <p class="hint">Compare a trajetória de cada UC ao longo do tempo em cores distintas. Clique em uma UC na legenda para destacar ou ocultar sua linha.</p>
+        </div>
+        <div class="segmented-group no-print" role="group" aria-label="Métrica do gráfico de linhas por UC">
+          <button type="button" class="btn btn-secondary btn-sm is-active" data-line-metric="consumo_kwh" aria-pressed="true">Consumo (kWh)</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-line-metric="valor_total" aria-pressed="false">Valor Pago (R$)</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-line-metric="desconto_solar_rs" aria-pressed="false">Economia Solar (R$)</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-line-metric="saldo_creditos_kwh" aria-pressed="false">Saldo Créditos (kWh)</button>
+        </div>
+      </div>
+
+      <figure class="chart-figure">
+        <div id="chart-uc-lines-host" class="chart-host"></div>
+        <div id="chart-uc-lines-legend" class="chart-legend chart-legend-interactive"></div>
+        <figcaption id="chart-uc-lines-caption" class="chart-caption">Evolução mensal comparativa por unidade consumidora.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Análise Exclusiva de Créditos Disponíveis e Saldos por Unidade -->
+    <section id="credits-analysis-section" class="card span-2" aria-labelledby="sec-credits-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-credits-title">Análise Exclusiva de Créditos e Saldos por Unidade</h2>
+          <p id="credits-analysis-subtitle" class="hint">Saldo acumulado disponível em cada UC, valor estimado em reais, autonomia em meses, risco de expiração e evolução histórica da reserva.</p>
+        </div>
+        <div class="segmented-group no-print" role="group" aria-label="Modo do gráfico de créditos e saldos">
+          <button type="button" id="btn-credits-chart-balance" class="btn btn-secondary btn-sm is-active" aria-pressed="true">Evolução do Saldo</button>
+          <button type="button" id="btn-credits-chart-flow" class="btn btn-secondary btn-sm" aria-pressed="false">Fluxo (Injetado × Compensado)</button>
+        </div>
+      </div>
+
+      <!-- KPIs Exclusivos de Créditos e Saldos -->
+      <div class="kpi-grid" style="margin-block-end: 1rem;">
+        <article class="kpi-card kpi-highlight">
+          <span class="kpi-label">Saldo total disponível</span>
+          <strong id="cred-kpi-total" class="kpi-value">0 kWh</strong>
+          <p id="cred-kpi-total-sub" class="kpi-sub">—</p>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Valor estimado da reserva</span>
+          <strong id="cred-kpi-valor" class="kpi-value">R$ 0,00</strong>
+          <p id="cred-kpi-valor-sub" class="kpi-sub">—</p>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Autonomia estimada</span>
+          <strong id="cred-kpi-autonomia" class="kpi-value">—</strong>
+          <p id="cred-kpi-autonomia-sub" class="kpi-sub">—</p>
+        </article>
+        <article class="kpi-card" id="cred-kpi-exp-card">
+          <span class="kpi-label">Créditos a expirar (30 dias)</span>
+          <strong id="cred-kpi-expirar" class="kpi-value">0 kWh</strong>
+          <p id="cred-kpi-expirar-sub" class="kpi-sub">—</p>
+        </article>
+      </div>
+
+      <!-- Diagnósticos e Alertas Automáticos -->
+      <div id="credits-insights-list" class="insights-grid" aria-label="Diagnósticos automáticos de créditos e saldos"></div>
+
+      <!-- Cartões de Saldo Disponível por Unidade Consumidora -->
+      <div style="margin-block: 1rem;">
+        <h3 style="margin-block-end: 0.6rem;">Créditos disponíveis por unidade (UC)</h3>
+        <div id="credits-uc-cards" class="credits-uc-grid"></div>
+      </div>
+
+      <!-- Gráfico Exclusivo de Saldos / Fluxo de Créditos -->
+      <figure class="chart-figure" style="margin-block-end: 1.15rem;">
+        <div id="chart-credits-host" class="chart-host"></div>
+        <figcaption id="chart-credits-caption" class="chart-caption">Evolução cronológica contínua do saldo acumulado de créditos solares (kWh).</figcaption>
+      </figure>
+
+      <!-- Tabelas Detalhadas de Créditos e Saldos -->
+      <div class="section-header" style="margin-block-end: 0.65rem;">
+        <h3 style="margin: 0;">Detalhamento analítico de créditos e saldos</h3>
+        <div class="segmented-group no-print" role="group" aria-label="Visão da tabela de créditos">
+          <button type="button" id="btn-credits-tbl-uc" class="btn btn-secondary btn-sm is-active" aria-pressed="true">Resumo por Unidade</button>
+          <button type="button" id="btn-credits-tbl-ledger" class="btn btn-secondary btn-sm" aria-pressed="false">Extrato Cronológico (YYYY-MM)</button>
+        </div>
+      </div>
+
+      <div id="credits-uc-table-wrap">
+        <div tabindex="0" role="region" aria-labelledby="credits-uc-table-caption" class="table-wrapper">
+          <table class="data-table">
+            <caption id="credits-uc-table-caption" class="visually-hidden">Créditos disponíveis, valor estimado, autonomia, variação e risco de expiração por unidade consumidora</caption>
+            <thead>
+              <tr>
+                <th scope="col">UC</th>
+                <th scope="col">Papel</th>
+                <th scope="col">Saldo disponível</th>
+                <th scope="col">Ref. saldo</th>
+                <th scope="col">Valor est. (R$)</th>
+                <th scope="col">% do saldo</th>
+                <th scope="col">Autonomia</th>
+                <th scope="col">Δ Últ. leitura</th>
+                <th scope="col">Ritmo/mês</th>
+                <th scope="col">Pico histórico</th>
+                <th scope="col">A expirar (30d)</th>
+                <th scope="col">Situação</th>
+              </tr>
+            </thead>
+            <tbody id="credits-uc-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="credits-ledger-wrap" hidden>
+        <div tabindex="0" role="region" aria-labelledby="credits-ledger-caption" class="table-wrapper table-wrapper-tall">
+          <table class="data-table">
+            <caption id="credits-ledger-caption" class="visually-hidden">Extrato cronológico contínuo (YYYY-MM) de saldo total, saldos por UC, injeção, compensação e variação mensal</caption>
+            <thead>
+              <tr>
+                <th scope="col">Período (YYYY-MM)</th>
+                <th scope="col">Saldo total (kWh)</th>
+                <th scope="col">Δ Saldo mês</th>
+                <th scope="col">Injetado (kWh)</th>
+                <th scope="col">Compensado (kWh)</th>
+                <th scope="col">Balanço mês</th>
+                <th scope="col">A expirar</th>
+                <th scope="col">Saldos por unidade</th>
+              </tr>
+            </thead>
+            <tbody id="credits-ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Análise de Consumo: Tabelão, Tendências, Comparativo Anual e Projeção -->
+    <section id="consumption-analysis-section" class="card span-2" aria-labelledby="sec-cons-analysis-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-cons-analysis-title">Análise de Consumo: Tabelão, Tendências e Projeção</h2>
+          <p id="cons-analysis-subtitle" class="hint">Evolução mês a mês em ordem cronológica contínua (YYYY-MM), comparação com anos anteriores e previsão para o próximo mês.</p>
+        </div>
+        <div class="segmented-group no-print" role="group" aria-label="Visualização do tabelão de consumo">
+          <button type="button" id="btn-cons-matrix" class="btn btn-secondary btn-sm is-active" aria-pressed="true">Tabelão Ano × Mês</button>
+          <button type="button" id="btn-cons-timeline" class="btn btn-secondary btn-sm" aria-pressed="false">Série Contínua (YYYY-MM)</button>
+        </div>
+      </div>
+
+      <div id="cons-highlight-grid" class="kpi-grid" style="margin-block-end: 1rem;">
+        <article class="kpi-card kpi-highlight">
+          <span class="kpi-label" id="proj-kwh-label">Projeção próximo mês</span>
+          <strong id="proj-kwh-val" class="kpi-value">—</strong>
+          <p id="proj-kwh-sub" class="kpi-sub">—</p>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Estimativa financeira (próximo mês)</span>
+          <strong id="proj-money-val" class="kpi-value">—</strong>
+          <p id="proj-money-sub" class="kpi-sub">—</p>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Tendência recente (3M × 3M ant.)</span>
+          <strong id="trend-main-val" class="kpi-value">—</strong>
+          <p id="trend-main-sub" class="kpi-sub">—</p>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Comparativo anual (YoY)</span>
+          <strong id="trend-yoy-val" class="kpi-value">—</strong>
+          <p id="trend-yoy-sub" class="kpi-sub">—</p>
+        </article>
+      </div>
+
+      <p id="proj-explanation" class="projection-note" hidden></p>
+
+      <!-- Visão 1: Matriz Ano × Mês -->
+      <div id="cons-matrix-wrap">
+        <div tabindex="0" role="region" aria-labelledby="cons-matrix-caption" class="table-wrapper table-wrapper-tall">
+          <table class="data-table matrix-table">
+            <caption id="cons-matrix-caption" class="visually-hidden">Tabelão de consumo mensal em kWh por ano e mês, com total anual, média mensal e variação ano contra ano</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ano</th>
+                <th scope="col">Jan</th>
+                <th scope="col">Fev</th>
+                <th scope="col">Mar</th>
+                <th scope="col">Abr</th>
+                <th scope="col">Mai</th>
+                <th scope="col">Jun</th>
+                <th scope="col">Jul</th>
+                <th scope="col">Ago</th>
+                <th scope="col">Set</th>
+                <th scope="col">Out</th>
+                <th scope="col">Nov</th>
+                <th scope="col">Dez</th>
+                <th scope="col">Total (kWh)</th>
+                <th scope="col">Média/mês</th>
+                <th scope="col">Δ Ano ant.</th>
+              </tr>
+            </thead>
+            <tbody id="cons-matrix-tbody"></tbody>
+          </table>
+        </div>
+        <p id="cons-matrix-footnote" class="hint" style="margin-block-start: 0.5rem;"></p>
+      </div>
+
+      <!-- Visão 2: Série Cronológica Contínua (todos os YYYY-MM, inclusive sem dados) -->
+      <div id="cons-timeline-wrap" hidden>
+        <div tabindex="0" role="region" aria-labelledby="cons-timeline-caption" class="table-wrapper table-wrapper-tall">
+          <table class="data-table">
+            <caption id="cons-timeline-caption" class="visually-hidden">Evolução cronológica contínua de consumo mês a mês (YYYY-MM), incluindo meses sem dados, média móvel, tendência e comparação anual</caption>
+            <thead>
+              <tr>
+                <th scope="col">Período (YYYY-MM)</th>
+                <th scope="col">UCs</th>
+                <th scope="col">Consumo (kWh)</th>
+                <th scope="col">Média móvel 3M</th>
+                <th scope="col">Δ Mês ant.</th>
+                <th scope="col">Mesmo mês ano ant.</th>
+                <th scope="col">Δ Ano ant. (YoY)</th>
+                <th scope="col">Tendência</th>
+                <th scope="col">Economia solar</th>
+                <th scope="col">Valor pago</th>
+              </tr>
+            </thead>
+            <tbody id="cons-timeline-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparador Direto Mês A vs Mês B -->
+    <section id="comparator-section" class="card span-2" aria-labelledby="sec-comp-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-comp-title">Comparador direto entre dois meses</h2>
+          <p class="hint">Escolha duas competências para comparar variação em valor pago, economia solar, consumo, tarifa efetiva e tributos.</p>
+        </div>
+        <div class="compare-selectors">
+          <div class="filter-field compact-field">
+            <label for="compare-a" class="field-label">Mês base (A)</label>
+            <select id="compare-a" class="select-input"></select>
+          </div>
+          <div class="filter-field compact-field">
+            <label for="compare-b" class="field-label">Mês comparado (B)</label>
+            <select id="compare-b" class="select-input"></select>
+          </div>
+        </div>
+      </div>
+
+      <div id="compare-cards" class="compare-grid"></div>
+    </section>
+
+    <!-- Comparação Ano contra Ano (YoY) + Composição de custos -->
+    <section id="yoy-section" class="card" aria-labelledby="sec-yoy-title" hidden>
+      <h2 id="sec-yoy-title">Comparação mesmo mês (Ano × Ano)</h2>
+      <p class="hint" style="margin-block-end: 0.75rem;">Baseada no histórico de 13 meses extraído automaticamente das faturas.</p>
+      <div tabindex="0" role="region" aria-labelledby="yoy-table-caption" class="table-wrapper">
+        <table class="data-table">
+          <caption id="yoy-table-caption" class="visually-hidden">Comparação de consumo entre o mesmo mês em anos consecutivos</caption>
+          <thead>
+            <tr>
+              <th scope="col">Comparação</th>
+              <th scope="col">Ano anterior</th>
+              <th scope="col">Ano atual</th>
+              <th scope="col">Variação</th>
+            </tr>
+          </thead>
+          <tbody id="yoy-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="categories-section" class="card" aria-labelledby="sec-cat-title" hidden>
+      <h2 id="sec-cat-title">Composição acumulada por categoria</h2>
+      <p class="hint" style="margin-block-end: 0.75rem;">Soma de todos os itens faturados no período filtrado.</p>
+      <div id="categories-bars" class="category-bars"></div>
+    </section>
+
+    <!-- Rateio e Créditos Solares: UC Geradora x UCs Beneficiárias -->
+    <section id="gd-allocation-section" class="card span-2" aria-labelledby="sec-gd-alloc-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-gd-alloc-title">Rateio de créditos solares: UC Geradora × Beneficiárias</h2>
+          <p id="gd-allocation-subtitle" class="hint">Compare quantos kWh a UC Geradora disponibilizou e o percentual (%) gasto por cada UC.</p>
+        </div>
+      </div>
+
+      <div class="run-metrics" id="gd-pool-metrics">
+        <div class="metric metric-generator">
+          <span class="metric-label">Geradora disponibilizou</span>
+          <strong id="gd-metric-disp">0 kWh</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Total gasto pelas UCs</span>
+          <strong id="gd-metric-spent">0 kWh</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Aproveitamento</span>
+          <strong id="gd-metric-util">—</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Saldo líquido no período</span>
+          <strong id="gd-metric-net">0 kWh</strong>
+        </div>
+      </div>
+
+      <div id="gd-uc-bars" class="category-bars" style="margin-block-end: 1rem;"></div>
+
+      <div tabindex="0" role="region" aria-labelledby="gd-uc-table-caption" class="table-wrapper" style="margin-block-end: 1rem;">
+        <table class="data-table">
+          <caption id="gd-uc-table-caption" class="visually-hidden">Comparativo de créditos solares disponibilizados pela UC geradora e percentual gasto por cada UC</caption>
+          <thead>
+            <tr>
+              <th scope="col">UC</th>
+              <th scope="col">Papel</th>
+              <th scope="col">Faturas</th>
+              <th scope="col">Disponibilizado (kWh)</th>
+              <th scope="col">Créditos gastos (kWh)</th>
+              <th scope="col">% da Geradora</th>
+              <th scope="col">% do Total Gasto</th>
+              <th scope="col">Consumo (kWh)</th>
+              <th scope="col">Cobertura solar</th>
+              <th scope="col">Economia solar</th>
+              <th scope="col">Saldo atual</th>
+              <th scope="col" class="no-print">Destaque</th>
+            </tr>
+          </thead>
+          <tbody id="gd-uc-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="gd-monthly-block" hidden>
+        <h3 style="margin-block-end: 0.5rem;">Balanço mensal de créditos (Geradora × UCs)</h3>
+        <div tabindex="0" role="region" aria-labelledby="gd-monthly-caption" class="table-wrapper">
+          <table class="data-table">
+            <caption id="gd-monthly-caption" class="visually-hidden">Evolução mensal de créditos disponibilizados pela geradora e distribuição percentual por UC</caption>
+            <thead>
+              <tr>
+                <th scope="col">Mês</th>
+                <th scope="col">Geradora disponibilizou</th>
+                <th scope="col">Total gasto UCs</th>
+                <th scope="col">Aproveitamento</th>
+                <th scope="col">Saldo líquido</th>
+                <th scope="col">Participação por UC (% gasto)</th>
+              </tr>
+            </thead>
+            <tbody id="gd-monthly-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabela Mensal Completa -->
+    <section id="monthly-table-section" class="card span-2" aria-labelledby="sec-monthly-title" hidden>
+      <div class="section-header">
+        <h2 id="sec-monthly-title">Detalhamento mensal das contas e variações (MoM)</h2>
+        <div class="cell-actions">
+          <a href="/api/tables/faturas/download?fmt=csv" class="btn btn-secondary btn-sm">Baixar faturas CSV</a>
+          <a href="/api/tables/faturas/download?fmt=parquet" class="btn btn-secondary btn-sm">Baixar Parquet</a>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="monthly-table-caption" class="table-wrapper">
+        <table class="data-table">
+          <caption id="monthly-table-caption" class="visually-hidden">Tabela comparativa mensal com consumo, compensação solar, economia e valor pago</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mês</th>
+              <th scope="col">UC</th>
+              <th scope="col">Vencimento</th>
+              <th scope="col">Consumo</th>
+              <th scope="col">Compensado GD</th>
+              <th scope="col">% Comp.</th>
+              <th scope="col">Sem solar</th>
+              <th scope="col">Economia solar</th>
+              <th scope="col">Valor pago</th>
+              <th scope="col">Δ Mês ant.</th>
+              <th scope="col">R$/kWh real</th>
+              <th scope="col">Ilum. Púb.</th>
+              <th scope="col">ICMS + PIS/COFINS</th>
+              <th scope="col">Bandeira</th>
+              <th scope="col">Saldo GD</th>
+            </tr>
+          </thead>
+          <tbody id="monthly-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tabela Descrição do Faturamento (Itens da Fatura) -->
+    <section id="billing-items-section" class="card span-2" aria-labelledby="sec-items-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-items-title">Descrição do Faturamento (itens extraídos dos PDFs)</h2>
+          <p id="billing-items-summary" class="hint">Todos os itens faturados no período filtrado.</p>
+        </div>
+        <div class="cell-actions no-print">
+          <a href="/api/tables/itens_fatura/download?fmt=csv" class="btn btn-secondary btn-sm">Baixar itens CSV</a>
+          <a href="/api/tables/itens_fatura/download?fmt=parquet" class="btn btn-secondary btn-sm">Baixar Parquet</a>
+        </div>
+      </div>
+
+      <div class="items-filter-bar no-print">
+        <div class="filter-field compact-field">
+          <label for="items-filter-ref" class="field-label">Filtrar por mês</label>
+          <select id="items-filter-ref" class="select-input">
+            <option value="all">Todos os meses</option>
+          </select>
+        </div>
+        <div class="filter-field compact-field">
+          <label for="items-filter-cat" class="field-label">Filtrar por categoria</label>
+          <select id="items-filter-cat" class="select-input">
+            <option value="all">Todas as categorias</option>
+          </select>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="billing-items-caption" class="table-wrapper">
+        <table class="data-table">
+          <caption id="billing-items-caption" class="visually-hidden">Itens detalhados da tabela Descrição do Faturamento extraídos dos PDFs da Enel CE</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mês</th>
+              <th scope="col">UC</th>
+              <th scope="col">Item de Fatura</th>
+              <th scope="col">Categoria</th>
+              <th scope="col">Unid.</th>
+              <th scope="col">Quant.</th>
+              <th scope="col">Preço unit. (c/ trib.)</th>
+              <th scope="col">Valor (R$)</th>
+              <th scope="col">PIS/COFINS</th>
+              <th scope="col">Base ICMS</th>
+              <th scope="col">Alíq. ICMS</th>
+              <th scope="col">ICMS (R$)</th>
+              <th scope="col">Tarifa s/ trib.</th>
+            </tr>
+          </thead>
+          <tbody id="billing-items-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tabela de Faturas Ausentes para Carregar -->
+    <section id="missing-invoices-section" class="card span-2" aria-labelledby="sec-missing-title" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="sec-missing-title">Faturas ausentes para carregar</h2>
+          <p id="missing-invoices-summary" class="hint">Lista somente os períodos (Ano/Mês) que ainda faltam carregar por UC no intervalo selecionado.</p>
+        </div>
+        <div class="cell-actions no-print">
+          <select id="missing-filter-uc" class="select-input select-input-sm" aria-label="Filtrar ausentes por UC">
+            <option value="all">Todas as UCs</option>
+          </select>
+          <button type="button" id="btn-copy-missing" class="btn btn-secondary btn-sm">Copiar lista</button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="missing-table-caption" class="table-wrapper table-wrapper-tall">
+        <table class="data-table">
+          <caption id="missing-table-caption" class="visually-hidden">Lista de UCs, endereços e períodos ano/mês ausentes para download</caption>
+          <thead>
+            <tr>
+              <th scope="col">UC</th>
+              <th scope="col">Endereço</th>
+              <th scope="col">Ano/Mês</th>
+            </tr>
+          </thead>
+          <tbody id="missing-invoices-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="pdf-picker-dialog" class="pdf-dialog no-print" closedby="any" aria-labelledby="pdf-dialog-title">
+    <div class="pdf-dialog-header">
+      <div>
+        <h2 id="pdf-dialog-title">Faturas PDF do período</h2>
+        <p id="pdf-dialog-subtitle" class="hint">Selecione a unidade consumidora para abrir o PDF original em nova aba.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary btn-sm" aria-label="Fechar janela de PDFs">Fechar</button>
+      </form>
+    </div>
+    <div id="pdf-dialog-list" class="pdf-dialog-list"></div>
+  </dialog>
+
+  <div id="chart-tooltip" class="chart-tooltip" role="tooltip" hidden></div>
+  <script src="/static/dashboard.js" defer></script>
+</body>
+</html>
